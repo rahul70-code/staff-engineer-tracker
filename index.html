@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Staff Engineer / SA — Execution Tracker</title>
+<style>
+  :root{
+    --bg:#0B0E14;
+    --panel:#121826;
+    --panel-2:#161D2C;
+    --line:#232C40;
+    --text:#E7EAF1;
+    --muted:#8892A6;
+    --amber:#F2A93B;
+    --mint:#3ED9A0;
+    --red:#E8637A;
+    --blue:#4DA3FF;
+    --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --sans:'Inter',-apple-system,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+  .wrap{max-width:920px;margin:0 auto;padding:28px 20px 80px;}
+
+  /* header */
+  .head{margin-bottom:22px;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--amber);text-transform:uppercase;margin-bottom:8px;}
+  h1{font-size:26px;font-weight:700;margin:0 0 6px;letter-spacing:-0.01em;}
+  .sub{color:var(--muted);font-size:14px;line-height:1.5;max-width:600px;}
+
+  /* pipeline */
+  .pipeline{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:20px;
+    margin:22px 0 26px;
+  }
+  .pipeline-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;flex-wrap:wrap;gap:6px;}
+  .pipeline-title{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.05em;}
+  .pipeline-pct{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--mint);}
+  .stages{display:flex;gap:4px;}
+  .stage{flex:1;position:relative;}
+  .stage-bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;}
+  .stage-fill{height:100%;background:var(--mint);width:0%;transition:width .3s ease;}
+  .stage-label{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:7px;text-transform:uppercase;letter-spacing:.04em;}
+  .stage-days{font-family:var(--mono);font-size:10px;color:#5A6478;margin-top:2px;}
+
+  .countdown-row{display:flex;gap:18px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);flex-wrap:wrap;}
+  .cd{font-family:var(--mono);font-size:12px;color:var(--muted);}
+  .cd b{color:var(--amber);font-size:14px;}
+
+  /* phase header */
+  .phase-header{
+    display:flex;align-items:center;gap:12px;
+    margin:34px 0 14px;
+  }
+  .phase-tag{
+    font-family:var(--mono);font-size:11px;font-weight:700;color:var(--bg);
+    background:var(--amber);padding:3px 8px;border-radius:4px;letter-spacing:.05em;
+  }
+  .phase-tag.search{background:var(--mint);}
+  .phase-name{font-size:16px;font-weight:600;}
+  .phase-range{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:auto;}
+
+  /* week card */
+  .week{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    margin-bottom:10px;
+    overflow:hidden;
+  }
+  .week-head{
+    display:flex;align-items:center;gap:10px;
+    padding:11px 14px;
+    cursor:pointer;
+    user-select:none;
+  }
+  .week-head:hover{background:var(--panel-2);}
+  .wk-label{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text);min-width:52px;}
+  .wk-dates{font-family:var(--mono);font-size:11px;color:var(--muted);flex-shrink:0;}
+  .wk-progress{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted);}
+  .wk-progress.done{color:var(--mint);}
+  .chevron{color:var(--muted);font-size:11px;transition:transform .2s;}
+  .week.open .chevron{transform:rotate(90deg);}
+
+  .tasks{max-height:0;overflow:hidden;transition:max-height .3s ease;}
+  .week.open .tasks{max-height:3500px;}
+  
+  /* Task Item Structure */
+  .task-container {
+    border-top:1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+  }
+  .task-top {
+    display:flex;align-items:flex-start;gap:10px;
+    padding:10px 14px 10px 20px;
+  }
+  
+  .task-top input[type=checkbox]{
+    appearance:none;-webkit-appearance:none;
+    width:16px;height:16px;flex-shrink:0;margin-top:2px;
+    border:1.5px solid #3A4560;border-radius:4px;
+    cursor:pointer;position:relative;
+    background:var(--panel-2);
+  }
+  .task-top input[type=checkbox]:checked{background:var(--mint);border-color:var(--mint);}
+  .task-top input[type=checkbox]:checked::after{
+    content:'';position:absolute;left:4px;top:1px;
+    width:4px;height:8px;border:solid var(--bg);
+    border-width:0 2px 2px 0;transform:rotate(45deg);
+  }
+  
+  /* Interactive Label Area */
+  .task-content-wrap {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    cursor: pointer;
+  }
+  .task-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+  }
+  .task-title {
+    font-size:13px;line-height:1.5;color:var(--text);
+    user-select: none;
+    font-weight: 500;
+  }
+  .task-container.checked .task-title {
+    color:var(--muted);text-decoration:line-through;text-decoration-color:#3A4560;
+  }
+  
+  .desc-toggle {
+    font-size: 10px;
+    color: var(--blue);
+    background: rgba(77, 163, 255, 0.1);
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: 10px;
+    flex-shrink: 0;
+    transition: background 0.2s;
+  }
+  .desc-toggle:hover { background: rgba(77, 163, 255, 0.2); }
+  
+  /* Description Box */
+  .task-desc {
+    display: none;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #B4BFD0;
+    background: var(--panel-2);
+    margin: 0 14px 10px 46px; 
+    padding: 14px 18px;
+    border-left: 3px solid var(--amber);
+    border-radius: 0 6px 6px 0;
+  }
+  .task-desc b { color: var(--text); font-weight: 600; }
+  .task-desc ul { margin: 8px 0 12px; padding-left: 20px; }
+  .task-desc li { margin-bottom: 6px; }
+  .task-desc a { color: var(--blue); text-decoration: none; }
+  .task-desc a:hover { text-decoration: underline; }
+  
+  /* Show description when active */
+  .task-container.show-desc .task-desc { display: block; }
+  .task-container.show-desc .desc-toggle { transform: rotate(180deg); }
+
+  .checkpoint{
+    margin:0 14px 12px;padding:9px 12px;
+    background:rgba(242,169,59,.08);
+    border:1px solid rgba(242,169,59,.3);
+    border-radius:6px;
+    font-size:12px;color:var(--amber);
+    display:flex;gap:8px;align-items:flex-start;
+  }
+  .checkpoint::before{content:'◆';font-size:10px;margin-top:2px;}
+
+  /* footer controls */
+  .controls{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-top:30px;padding-top:16px;border-top:1px solid var(--line);
+  }
+  .note{font-family:var(--mono);font-size:11px;color:#5A6478;}
+  .reset-btn{
+    font-family:var(--mono);font-size:11px;color:var(--muted);
+    background:none;border:1px solid var(--line);border-radius:6px;
+    padding:6px 12px;cursor:pointer;
+  }
+  .reset-btn:hover{color:var(--red);border-color:var(--red);}
+
+  ::selection{background:var(--amber);color:var(--bg);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <div class="eyebrow">Pipeline / staff-engineer-transition</div>
+    <h1>Execution Tracker (Deep HLD + LLD)</h1>
+    <div class="sub">Aug 2026 → Apr 2027. DSA pace at 7/week. Bi-weekly articles. Core focus: Deep HLD & LLD system integrations (DAGs, ASTs, CRDTs).</div>
+  </div>
+
+  <div class="pipeline">
+    <div class="pipeline-top">
+      <div class="pipeline-title">OVERALL BUILD STATUS</div>
+      <div class="pipeline-pct" id="overallPct">0%</div>
+    </div>
+    <div class="stages" id="stagesRow"></div>
+    <div class="countdown-row">
+      <div class="cd">Applications open <b id="cdApply">—</b></div>
+      <div class="cd">Target offer <b id="cdOffer">—</b></div>
+    </div>
+  </div>
+
+  <div id="phasesContainer"></div>
+
+  <div class="controls">
+    <div class="note" id="taskCount">0 / 0 tasks complete</div>
+    <button class="reset-btn" id="resetBtn">Reset all progress</button>
+  </div>
+
+</div>
+
+<script>
+const DATA = [
+  { id:'p1', tag:'PHASE 1', name:'Foundations & Distributed Systems', range:'Aug – Sep 2026', kind:'prep',
+    weeks:[
+      { id:'w1', label:'Wk 1', dates:'Aug 3–9', tasks:[
+        { 
+          t: 'DSA: Arrays & Hashing (7 problems)', 
+          d: '<b>Pacing:</b> 1 problem per day.<br><b>Focus:</b> Contains Duplicate, Valid Anagram, Two Sum, Group Anagrams, Top K Frequent Elements, Encode/Decode Strings, Product of Array Except Self.' 
+        },
+        { 
+          t: 'System Design (HLD + LLD): Distributed Rate Limiter', 
+          d: '<b>HLD (AWS API Gateway style):</b> Distributed state handling via Redis/Memcached. Resolving cache coherency and fairness across nodes. Preventing distributed DDoS attacks.<br><br><b>LLD (Algorithm implementation):</b> Code the logic for <i>Token Bucket</i> (add over time, consume on req) and <i>Sliding Window</i> (track reqs in moving window). <b>DSA used:</b> Hash Map, Priority Queue.' 
+        },
+        { 
+          t: 'Bi-Weekly Content: Draft Article #2 (AI Log Analyser)', 
+          d: '<b>Topic:</b> Achieving 99% compression (50MB to 10KB) using Claude/Gemini. Outline the RCA generation architecture and the downstream impact of the ticketing integration.' 
+        },
+        { 
+          t: 'Build target-company shortlist — first 10', 
+          d: '<b>Execution:</b> Create a Notion database. 5 US startups via Wellfound/Turing explicitly seeking RAG/Node/Ruby, and 5 Pune GCCs (Mastercard, Citi, BNY Mellon) hiring for Staff/VP Engineering.' 
+        }
+      ]},
+      { id:'w2', label:'Wk 2', dates:'Aug 10–16', tasks:[
+        { 
+          t: 'DSA: Two Pointers & Stack (7 problems)', 
+          d: '<b>Pacing:</b> 1 problem per day.<br><b>Focus:</b> Valid Palindrome, Two Sum II, 3Sum, Container With Most Water, Valid Parentheses, Min Stack, Daily Temperatures.' 
+        },
+        { 
+          t: 'System Design (HLD + LLD): Hierarchical Permission System (IAM)', 
+          d: '<b>HLD (AWS IAM scale):</b> Designing an immutable audit trail (append-only, hash-chaining). Implementing conditional access (time-based, attribute-based).<br><br><b>LLD:</b> Designing the <i>Role Inheritance DAG</i> (multiple parents, not a strict tree). <b>DSA used:</b> DFS through the hierarchy (deny > allow overrides). Detect cyclic dependencies in delegation chains via white/gray/black graph coloring. Find orphaned disconnected roles.' 
+        },
+        { 
+          t: 'Bi-Weekly Content: Publish Article #2', 
+          d: '<b>Execution:</b> Polish the AI Log Analyser draft. Publish on Dev.to and Medium. Drop the link on LinkedIn with a 3-sentence summary targeting Engineering Managers.' 
+        },
+        { 
+          t: 'Identify target OSS repos (Node.js / LLM tooling)', 
+          d: '<b>Execution:</b> Target active repos like LangChainJS or Flowise. Look in their "Issues" tab for tags like <i>"good first issue"</i> or <i>"documentation"</i>.' 
+        }
+      ]},
+      { id:'w3', label:'Wk 3', dates:'Aug 17–23', tasks:[
+        { 
+          t: 'DSA: Sliding Window & Binary Search (7 problems)', 
+          d: '<b>Pacing:</b> 1 problem per day.<br><b>Focus:</b> Best Time to Buy/Sell Stock, Longest Substring Without Repeating Char, Longest Repeating Character Replacement, Minimum Window Substring, Binary Search, Search 2D Matrix, Koko Eating Bananas.' 
+        },
+        { 
+          t: 'System Design (HLD + LLD): Real-Time Collaborative Editor', 
+          d: '<b>HLD (Google Docs/Figma):</b> WebSocket gateways, session queuing, and offline editing sync (queuing ops and merging on reconnect).<br><br><b>LLD:</b> Implementing a <i>CRDT Document Tree</i> vs <i>Operational Transform (OT)</i>. <b>DSA used:</b> Track dependencies via an Operation DAG. DFS through both trees to compute minimal diffs and send only changes. DFS through operation DAGs to implement Undo/Redo across concurrent ops.' 
+        },
+        { 
+          t: 'Bi-Weekly Content: Draft Article #3 (Zero-Downtime Migration)', 
+          d: '<b>Topic:</b> A zero-downtime framework and language upgrade.<br><b>Focus:</b> Staff engineers care about operational safety. Detail dual-writing, feature flags, and handling legacy enterprise constraints without SLA breaches.' 
+        },
+        { 
+          t: 'Mentorship: Principal Engineer Session', 
+          d: '<b>Execution:</b> Ask: "In a Staff loop, how heavily do you weigh operational thinking vs the happy path? How can I frame an incident story to highlight blast radius containment rather than just firefighting?"' 
+        }
+      ]},
+      { id:'w4', label:'Wk 4', dates:'Aug 24–30', tasks:[
+        { 
+          t: 'DSA: Trees (7 problems)', 
+          d: '<b>Pacing:</b> 1 problem per day.<br><b>Focus:</b> Invert Binary Tree, Max Depth, Diameter, Balanced Tree, Same Tree, Subtree of Another Tree, Lowest Common Ancestor.' 
+        },
+        { 
+          t: 'System Design (HLD + LLD): Distributed Search Engine', 
+          d: '<b>HLD (Elasticsearch):</b> Document partitioning, indexing clusters, handling phrase queries by intersecting posting lists by position.<br><br><b>LLD:</b> Build the <i>Inverted Index</i> (word -> posting list + TF). <b>DSA used:</b> Parse boolean queries into an AST tree. Use DFS on the AST to optimize high-selectivity terms first. DFS to compute TF-IDF ranking scores. DFS Trie traversal for Autocomplete prefix matching. Two-pointer merge of sorted posting lists.' 
+        },
+        { 
+          t: 'Bi-Weekly Content: Publish Article #3', 
+          d: '<b>Execution:</b> Push the Rails Zero-Downtime Migration article live to Medium and Dev.to.' 
+        },
+        { 
+          t: 'Write design doc #1 — Licensing module', 
+          d: '<b>Execution:</b> Write a 2-page technical specification structuring Context, Goals, Non-Goals, Architecture, Security, and Rollout Strategy for multi-version enterprise deployments.' 
+        }
+      ], checkpoint:'Checkpoint: Target companies identified, IAM/Editor/Search HLD+LLDs prepped, 2 new articles published, mentorship session completed'},
+    ]},
+  { id:'p2', tag:'PHASE 1', name:'Foundations & Distributed Systems (cont.)', range:'Sep 2026', kind:'prep',
+    weeks:[
+      { id:'w5', label:'Wk 5', dates:'Aug 31–Sep 6', tasks:[
+        { 
+          t: 'DSA: Graphs (7 problems)', 
+          d: '<b>Pacing:</b> 1 problem per day.<br><b>Focus:</b> Number of Islands, Max Area of Island, Clone Graph, Rotting Oranges, Course Schedule.' 
+        },
+        { 
+          t: 'System Design (HLD + LLD): Multi-Tier Distributed Cache', 
+          d: '<b>HLD (Redis/Memcached cluster):</b> Resolving Cache Coherency (MESI protocol), preventing the Thundering Herd / cache stampede on miss, Hot Key problem mitigation.<br><br><b>LLD:</b> Write-Through vs Write-Back logic. <b>DSA used:</b> Thread-safe LRU Eviction via a Doubly Linked List + Hash Map. Bloom filters for miss detection.' 
+        },
+        { 
+          t: 'Make first OSS contribution on a target repo', 
+          d: '<b>Execution:</b> Fork your chosen target repo. Ensure you follow their `CONTRIBUTING.md`. Fix a minor typing error, update outdated documentation, or patch a simple "good first issue" bug.' 
+        }
+      ]},
+      { id:'w6', label:'Wk 6', dates:'Sep 7–13', tasks:[
+        { 
+          t: 'DSA: Tries & Heaps (7 problems)', 
+          d: '<b>Pacing:</b> 1 problem per day.<br><b>Focus:</b> Implement Trie, Word Search II, Kth Largest Element, Last Stone Weight, K Closest Points.' 
+        },
+        { 
+          t: 'System Design (HLD + LLD): Distributed Message Queue', 
+          d: '<b>HLD (Kafka/SQS):</b> Partitioning for throughput, consumer group rebalancing, replication log for durability, implementing flow-control backpressure so slow consumers don\'t crash the cluster.<br><br><b>LLD:</b> Implementing Exactly-Once Delivery semantics via idempotency keys. <b>DSA used:</b> Ring Buffers for local ingestion, Log Structured Merge (LSM) trees for storage, offset management state machines.' 
+        },
+        { 
+          t: 'Write design doc #2 — Event-driven onboarding system', 
+          d: '<b>Execution:</b> Detail the architecture. Focus heavily on how decoupling the onboarding journey using SQS/EventBridge/Lambda improved completion rates.' 
+        }
+      ]},
+      { id:'w7', label:'Wk 7', dates:'Sep 14–20', tasks:[
+        { 
+          t: 'DSA: 1D Dynamic Programming (7 problems)', 
+          d: '<b>Pacing:</b> 1 problem per day.<br><b>Focus:</b> Climbing Stairs, Min Cost Climbing Stairs, House Robber, House Robber II, Longest Palindromic Substring.' 
+        },
+        { 
+          t: 'System Design (HLD + LLD): Database Query Engine', 
+          d: '<b>HLD (PostgreSQL Planner):</b> Parallel vs sequential execution plans, cardinality estimation, choosing the correct index across nodes.<br><br><b>LLD:</b> Optimizing the query execution. <b>DSA used:</b> Parse SQL into an AST. DFS traversal of the AST to push predicates (filters) down as early as possible. Dynamic Programming for Join Ordering (minimize intermediate results). Implementing Nested Loop vs Hash vs Merge join strategies.' 
+        },
+        { 
+          t: 'Bi-Weekly Content: Draft Article #4 (Optional) or LinkedIn Push', 
+          d: '<b>Execution:</b> If you have bandwidth, write a short article on Event-Driven architecture. Otherwise, extract 3 high-impact lessons from your previous articles and schedule them as LinkedIn posts.' 
+        }
+      ]},
+      { id:'w8', label:'Wk 8', dates:'Sep 21–27', tasks:[
+        { 
+          t: 'Review weak NeetCode problems', 
+          d: '<b>Execution:</b> Filter your tracker for problems you struggled with in the past 7 weeks. Re-solve them entirely from scratch.' 
+        },
+        { 
+          t: 'OSS — Second contribution / PR', 
+          d: '<b>Execution:</b> Aim for a slightly larger PR. A small bug fix or adding test coverage to a LangChainJS or related repo.' 
+        },
+        { 
+          t: 'Review Phase 1 System Designs (HLD/LLD)', 
+          d: '<b>Execution:</b> Practice verbally defending the LLD trade-offs. "I chose a CRDT over OT because..." or "I structured the IAM Role graph as a DAG because strict trees fail when a user belongs to multiple nested departments."' 
+        }
+      ], checkpoint:'Checkpoint: All major HLD+LLD infrastructures mastered (Queues, DB Engines, Caches). DSA baseline stable.'},
+    ]},
+  { id:'p3', tag:'PHASE 2', name:'Depth & Portfolio Building', range:'Oct 2026', kind:'prep',
+    weeks:[
+      { id:'w9', label:'Wk 9', dates:'Sep 28–Oct 4', tasks:[
+        { 
+          t: 'Start mocks — 2/week (Pramp / peers)', 
+          d: '<b>Execution:</b> Transition from theory to verbal execution. Do not wait for prompts; proactively articulate trade-offs using the HLD/LLD language you built in Phase 1.' 
+        }
+      ]},
+      { id:'w10', label:'Wk 10', dates:'Oct 5–11', tasks:[
+        { 
+          t: 'Staff-level mock: Multi-tenant data platform', 
+          d: '<b>Execution:</b> Design a platform serving 1,000 different B2B enterprise clients. Focus on noisy neighbor isolation, rate limiting (LLD Token Bucket), and tenant-specific schema evolution.' 
+        }
+      ]}
+    ]},
+    { id:'p7', tag:'SEARCH', name:'Applications & Interviews', range:'Jan – Apr 2027', kind:'search',
+    weeks:[
+      { id:'w24', label:'Wk 24', dates:'Jan 11–17', tasks:[
+        { 
+          t: 'Applications open — batch 1: 15 companies', 
+          d: '<b>Execution:</b> Target EU companies (SAP, Zalando, Delivery Hero) sponsoring Blue Cards. Target US Remote startups via Turing. Direct message Engineering Managers on LinkedIn.' 
+        }
+      ]},
+      { id:'w34', label:'Wk 34', dates:'Mar 22–Apr 11', tasks:[
+        { 
+          t: 'Negotiation & Signed Offer', 
+          d: '<b>Execution:</b> Never anchor against your current salary. State the target band for the market and level you are applying to.' 
+        }
+      ], checkpoint:'Target: Signed offer by end of March, worst case mid-April'}
+    ]}
+];
+
+// ---------- render ----------
+const container = document.getElementById('phasesContainer');
+let allTaskIds = [];
+
+DATA.forEach(phase => {
+  const ph = document.createElement('div');
+  ph.innerHTML = `<div class="phase-header">
+      <span class="phase-tag ${phase.kind==='search'?'search':''}">${phase.tag}</span>
+      <span class="phase-name">${phase.name}</span>
+      <span class="phase-range">${phase.range}</span>
+    </div>`;
+  container.appendChild(ph);
+
+  phase.weeks.forEach(week => {
+    const weekEl = document.createElement('div');
+    weekEl.className = 'week';
+    weekEl.id = week.id;
+
+    const tasksHtml = week.tasks.map((taskObj, i) => {
+      const tid = `${week.id}_t${i}`;
+      allTaskIds.push(tid);
+      return `
+      <div class="task-container" data-tid="${tid}">
+        <div class="task-top">
+          <input type="checkbox" id="${tid}">
+          <div class="task-content-wrap">
+            <div class="task-title-row">
+              <span class="task-title">${taskObj.t}</span>
+              ${taskObj.d ? `<span class="desc-toggle">▾</span>` : ''}
+            </div>
+          </div>
+        </div>
+        ${taskObj.d ? `<div class="task-desc">${taskObj.d}</div>` : ''}
+      </div>`;
+    }).join('');
+
+    const checkpointHtml = week.checkpoint
+      ? `<div class="checkpoint">${week.checkpoint}</div>` : '';
+
+    weekEl.innerHTML = `
+      <div class="week-head">
+        <span class="chevron">▶</span>
+        <span class="wk-label">${week.label}</span>
+        <span class="wk-dates">${week.dates}</span>
+        <span class="wk-progress" data-wp="${week.id}">0/${week.tasks.length}</span>
+      </div>
+      <div class="tasks">${tasksHtml}${checkpointHtml}</div>
+    `;
+    container.appendChild(weekEl);
+
+    // Accordion for weeks
+    weekEl.querySelector('.week-head').addEventListener('click', () => {
+      weekEl.classList.toggle('open');
+    });
+    
+    // Toggle for descriptions
+    const contentWraps = weekEl.querySelectorAll('.task-content-wrap');
+    contentWraps.forEach(wrap => {
+      wrap.addEventListener('click', (e) => {
+        if(e.target.type === 'checkbox') return;
+        const container = wrap.closest('.task-container');
+        if(container.querySelector('.task-desc')) {
+          container.classList.toggle('show-desc');
+        }
+      });
+    });
+  });
+});
+
+// stages row
+const stageGroups = [
+  {label:'Foundations', days:'Aug–Sep', phases:['p1','p2']},
+  {label:'Depth', days:'Oct–Nov', phases:['p3','p4']},
+  {label:'Readiness', days:'Dec–Jan', phases:['p5','p6']},
+  {label:'Applications', days:'Jan–Apr', phases:['p7']},
+];
+const stagesRow = document.getElementById('stagesRow');
+stageGroups.forEach(g => {
+  const el = document.createElement('div');
+  el.className = 'stage';
+  el.innerHTML = `<div class="stage-bar"><div class="stage-fill" data-stage="${g.label}"></div></div>
+    <div class="stage-label">${g.label}</div>
+    <div class="stage-days">${g.days}</div>`;
+  stagesRow.appendChild(el);
+});
+window.__stageGroups = stageGroups;
+
+// ---------- storage ----------
+let progress = {};
+
+function loadProgress(){
+  try{
+    const res = localStorage.getItem('staff-prep-progress');
+    if(res){ progress = JSON.parse(res); }
+  }catch(e){ progress = {}; }
+  applyProgress();
+}
+
+function saveProgress(){
+  try{
+    localStorage.setItem('staff-prep-progress', JSON.stringify(progress));
+  }catch(e){ console.error('save failed', e); }
+}
+
+function applyProgress(){
+  allTaskIds.forEach(tid => {
+    const cb = document.getElementById(tid);
+    if(!cb) return;
+    const checked = !!progress[tid];
+    cb.checked = checked;
+    cb.closest('.task-container').classList.toggle('checked', checked);
+  });
+  updateAllCounts();
+}
+
+function updateAllCounts(){
+  DATA.forEach(phase => {
+    phase.weeks.forEach(week => {
+      const total = week.tasks.length;
+      const done = week.tasks.filter((_, i) => progress[`${week.id}_t${i}`]).length;
+      const wp = document.querySelector(`[data-wp="${week.id}"]`);
+      if(wp){
+        wp.textContent = `${done}/${total}`;
+        wp.classList.toggle('done', done === total && total > 0);
+      }
+    });
+  });
+
+  const totalAll = allTaskIds.length;
+  const doneAll = allTaskIds.filter(t => progress[t]).length;
+  const pct = totalAll ? Math.round((doneAll/totalAll)*100) : 0;
+  document.getElementById('overallPct').textContent = pct + '%';
+  document.getElementById('taskCount').textContent = `${doneAll} / ${totalAll} tasks complete`;
+
+  window.__stageGroups.forEach(g => {
+    let t = 0, d = 0;
+    DATA.filter(p => g.phases.includes(p.id)).forEach(phase => {
+      phase.weeks.forEach(week => {
+        week.tasks.forEach((_, i) => {
+          t++;
+          if(progress[`${week.id}_t${i}`]) d++;
+        });
+      });
+    });
+    const fillPct = t ? (d/t)*100 : 0;
+    const fillEl = document.querySelector(`[data-stage="${g.label}"]`);
+    if(fillEl) fillEl.style.width = fillPct + '%';
+  });
+}
+
+container.addEventListener('change', (e) => {
+  if(e.target.type !== 'checkbox') return;
+  const tid = e.target.id;
+  progress[tid] = e.target.checked;
+  e.target.closest('.task-container').classList.toggle('checked', e.target.checked);
+  updateAllCounts();
+  saveProgress();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if(!confirm('Reset all checked progress? This cannot be undone.')) return;
+  progress = {};
+  saveProgress();
+  applyProgress();
+});
+
+// ---------- countdowns ----------
+function fmtDate(d){
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+function daysUntil(target){
+  const now = new Date(); // Accurate countdown based on system time
+  const diff = Math.ceil((target - now) / (1000*60*60*24));
+  return diff;
+}
+const applyDate = new Date('2027-01-15');
+const offerDate = new Date('2027-03-31');
+document.getElementById('cdApply').textContent = `${fmtDate(applyDate)} (${daysUntil(applyDate)}d)`;
+document.getElementById('cdOffer').textContent = `${fmtDate(offerDate)} (${daysUntil(offerDate)}d)`;
+
+loadProgress();
+</script>
+</body>
+</html>
